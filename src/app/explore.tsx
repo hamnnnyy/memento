@@ -1,180 +1,198 @@
-import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
-import { Platform, Pressable, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
-import { ExternalLink } from '@/components/external-link';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Collapsible } from '@/components/ui/collapsible';
-import { WebBadge } from '@/components/web-badge';
-import { BottomTabInset, MaxContentWidth, Spacing } from '@/constants/theme';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useState } from 'react';
+import { useMementoStore } from '@/store/memento-store';
 import { useTheme } from '@/hooks/use-theme';
+import { MementoDetailSheet } from '@/components/memento/memento-detail-sheet';
+import { Memento } from '@/types';
+import { Brand, Spacing } from '@/constants/theme';
 
-export default function TabTwoScreen() {
-  const safeAreaInsets = useSafeAreaInsets();
-  const insets = {
-    ...safeAreaInsets,
-    bottom: safeAreaInsets.bottom + BottomTabInset + Spacing.three,
-  };
-  const theme = useTheme();
+type Tab = 'mine' | 'discovered';
 
-  const contentPlatformStyle = Platform.select({
-    android: {
-      paddingTop: insets.top,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      paddingBottom: insets.bottom,
-    },
-    web: {
-      paddingTop: Spacing.six,
-      paddingBottom: Spacing.four,
-    },
-  });
+function MementoRow({ memento, onPress }: { memento: Memento; onPress: () => void }) {
+  const colors = useTheme();
+
+  const statusColor = {
+    locked: Brand.pinLocked,
+    discovered: Brand.pinUnlocked,
+    mine: Brand.pinMine,
+  }[memento.status];
+
+  function formatDate(ts: number) {
+    const d = new Date(ts);
+    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+  }
 
   return (
-    <ScrollView
-      style={[styles.scrollView, { backgroundColor: theme.background }]}
-      contentInset={insets}
-      contentContainerStyle={[styles.contentContainer, contentPlatformStyle]}>
-      <ThemedView style={styles.container}>
-        <ThemedView style={styles.titleContainer}>
-          <ThemedText type="subtitle">Explore</ThemedText>
-          <ThemedText style={styles.centerText} themeColor="textSecondary">
-            This starter app includes example{'\n'}code to help you get started.
-          </ThemedText>
+    <TouchableOpacity
+      style={[styles.row, { backgroundColor: colors.backgroundElement }]}
+      onPress={onPress}
+      activeOpacity={0.7}>
+      <View style={[styles.rowDot, { backgroundColor: statusColor }]} />
+      <View style={styles.rowContent}>
+        <View style={styles.rowTop}>
+          <Text style={[styles.rowNickname, { color: colors.textSecondary }]}>
+            {memento.authorNickname}
+          </Text>
+          <Text style={[styles.rowDate, { color: colors.textSecondary }]}>
+            {formatDate(memento.createdAt)}
+          </Text>
+        </View>
+        <Text style={[styles.rowPreview, { color: colors.text }]} numberOfLines={2}>
+          {memento.content}
+        </Text>
+        <View style={styles.rowMeta}>
+          {memento.discoveredCount > 0 && (
+            <Text style={[styles.rowMetaText, { color: colors.textSecondary }]}>
+              👁 {memento.discoveredCount}명 발견
+            </Text>
+          )}
+          {memento.replyCount > 0 && (
+            <Text style={[styles.rowMetaText, { color: colors.textSecondary }]}>
+              💬 {memento.replyCount}
+            </Text>
+          )}
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+}
 
-          <ExternalLink href="https://docs.expo.dev" asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
-              <ThemedView type="backgroundElement" style={styles.linkButton}>
-                <ThemedText type="link">Expo documentation</ThemedText>
-                <SymbolView
-                  tintColor={theme.text}
-                  name={{ ios: 'arrow.up.right.square', android: 'link', web: 'link' }}
-                  size={12}
-                />
-              </ThemedView>
-            </Pressable>
-          </ExternalLink>
-        </ThemedView>
+export default function ArchiveScreen() {
+  const colors = useTheme();
+  const [activeTab, setActiveTab] = useState<Tab>('mine');
+  const [selected, setSelected] = useState<Memento | null>(null);
 
-        <ThemedView style={styles.sectionsWrapper}>
-          <Collapsible title="File-based routing">
-            <ThemedText type="small">
-              This app has two screens: <ThemedText type="code">src/app/index.tsx</ThemedText> and{' '}
-              <ThemedText type="code">src/app/explore.tsx</ThemedText>
-            </ThemedText>
-            <ThemedText type="small">
-              The layout file in <ThemedText type="code">src/app/_layout.tsx</ThemedText> sets up
-              the tab navigator.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/router/introduction">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+  const mementos = useMementoStore((s) => s.mementos);
+  const mineMementos = mementos.filter((m) => m.status === 'mine');
+  const discoveredMementos = mementos.filter((m) => m.status === 'discovered');
+  const displayMementos = activeTab === 'mine' ? mineMementos : discoveredMementos;
 
-          <Collapsible title="Android, iOS, and web support">
-            <ThemedView type="backgroundElement" style={styles.collapsibleContent}>
-              <ThemedText type="small">
-                You can open this project on Android, iOS, and the web. To open the web version,
-                press <ThemedText type="smallBold">w</ThemedText> in the terminal running this
-                project.
-              </ThemedText>
-              <Image
-                source={require('@/assets/images/tutorial-web.png')}
-                style={styles.imageTutorial}
-              />
-            </ThemedView>
-          </Collapsible>
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.header}>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>아카이브</Text>
+        <Text style={[styles.headerSub, { color: colors.textSecondary }]}>내가 남기고 발견한 기억들</Text>
+      </View>
 
-          <Collapsible title="Images">
-            <ThemedText type="small">
-              For static images, you can use the <ThemedText type="code">@2x</ThemedText> and{' '}
-              <ThemedText type="code">@3x</ThemedText> suffixes to provide files for different
-              screen densities.
-            </ThemedText>
-            <Image source={require('@/assets/images/react-logo.png')} style={styles.imageReact} />
-            <ExternalLink href="https://reactnative.dev/docs/images">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      <View style={[styles.tabBar, { backgroundColor: colors.backgroundElement }]}>
+        {(['mine', 'discovered'] as Tab[]).map((tab) => (
+          <TouchableOpacity
+            key={tab}
+            style={[
+              styles.tab,
+              activeTab === tab && { backgroundColor: colors.background },
+            ]}
+            onPress={() => setActiveTab(tab)}>
+            <Text
+              style={[
+                styles.tabText,
+                { color: activeTab === tab ? colors.text : colors.textSecondary },
+              ]}>
+              {tab === 'mine' ? `내 기억 ${mineMementos.length}` : `발견한 기억 ${discoveredMementos.length}`}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
 
-          <Collapsible title="Light and dark mode components">
-            <ThemedText type="small">
-              This template has light and dark mode support. The{' '}
-              <ThemedText type="code">useColorScheme()</ThemedText> hook lets you inspect what the
-              user&apos;s current color scheme is, and so you can adjust UI colors accordingly.
-            </ThemedText>
-            <ExternalLink href="https://docs.expo.dev/develop/user-interface/color-themes/">
-              <ThemedText type="linkPrimary">Learn more</ThemedText>
-            </ExternalLink>
-          </Collapsible>
+      {displayMementos.length === 0 ? (
+        <View style={styles.empty}>
+          <Text style={styles.emptyIcon}>{activeTab === 'mine' ? '✍️' : '🗺️'}</Text>
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {activeTab === 'mine' ? '아직 기억을 남기지 않았어요' : '아직 발견한 기억이 없어요'}
+          </Text>
+          <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
+            {activeTab === 'mine'
+              ? '지도에서 현장에 있을 때 기억을 남겨보세요'
+              : '지도에서 기억 핀이 있는 장소로 직접 가보세요'}
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={displayMementos}
+          keyExtractor={(item) => item.id}
+          contentContainerStyle={styles.list}
+          renderItem={({ item }) => (
+            <MementoRow memento={item} onPress={() => setSelected(item)} />
+          )}
+          ItemSeparatorComponent={() => <View style={{ height: Spacing.two }} />}
+        />
+      )}
 
-          <Collapsible title="Animations">
-            <ThemedText type="small">
-              This template includes an example of an animated component. The{' '}
-              <ThemedText type="code">src/components/ui/collapsible.tsx</ThemedText> component uses
-              the powerful <ThemedText type="code">react-native-reanimated</ThemedText> library to
-              animate opening this hint.
-            </ThemedText>
-          </Collapsible>
-        </ThemedView>
-        {Platform.OS === 'web' && <WebBadge />}
-      </ThemedView>
-    </ScrollView>
+      {selected && (
+        <MementoDetailSheet
+          memento={selected}
+          userDistance={null}
+          userLocation={null}
+          onClose={() => setSelected(null)}
+        />
+      )}
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollView: {
+  container: { flex: 1 },
+  header: {
+    paddingHorizontal: Spacing.three,
+    paddingTop: Spacing.two,
+    paddingBottom: Spacing.two,
+    gap: 2,
+  },
+  headerTitle: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+  },
+  headerSub: { fontSize: 13 },
+  tabBar: {
+    flexDirection: 'row',
+    marginHorizontal: Spacing.three,
+    marginBottom: Spacing.three,
+    borderRadius: Spacing.two,
+    padding: 3,
+    gap: 3,
+  },
+  tab: {
     flex: 1,
+    paddingVertical: Spacing.one + 2,
+    borderRadius: Spacing.one + 2,
+    alignItems: 'center',
   },
-  contentContainer: {
+  tabText: { fontSize: 14, fontWeight: '600' },
+  list: {
+    paddingHorizontal: Spacing.three,
+    paddingBottom: Spacing.six,
+  },
+  row: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: Spacing.two,
+    padding: Spacing.three,
+    borderRadius: Spacing.two,
+  },
+  rowDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginTop: 5,
+    flexShrink: 0,
+  },
+  rowContent: { flex: 1, gap: 4 },
+  rowTop: { flexDirection: 'row', justifyContent: 'space-between' },
+  rowNickname: { fontSize: 12, fontWeight: '600' },
+  rowDate: { fontSize: 12 },
+  rowPreview: { fontSize: 14, lineHeight: 20 },
+  rowMeta: { flexDirection: 'row', gap: Spacing.two },
+  rowMetaText: { fontSize: 12 },
+  empty: {
+    flex: 1,
+    alignItems: 'center',
     justifyContent: 'center',
-  },
-  container: {
-    maxWidth: MaxContentWidth,
-    flexGrow: 1,
-  },
-  titleContainer: {
-    gap: Spacing.three,
-    alignItems: 'center',
+    gap: Spacing.two,
     paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.six,
   },
-  centerText: {
-    textAlign: 'center',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  linkButton: {
-    flexDirection: 'row',
-    paddingHorizontal: Spacing.four,
-    paddingVertical: Spacing.two,
-    borderRadius: Spacing.five,
-    justifyContent: 'center',
-    gap: Spacing.one,
-    alignItems: 'center',
-  },
-  sectionsWrapper: {
-    gap: Spacing.five,
-    paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.three,
-  },
-  collapsibleContent: {
-    alignItems: 'center',
-  },
-  imageTutorial: {
-    width: '100%',
-    aspectRatio: 296 / 171,
-    borderRadius: Spacing.three,
-    marginTop: Spacing.two,
-  },
-  imageReact: {
-    width: 100,
-    height: 100,
-    alignSelf: 'center',
-  },
+  emptyIcon: { fontSize: 48, marginBottom: Spacing.two },
+  emptyTitle: { fontSize: 18, fontWeight: '600', textAlign: 'center' },
+  emptyDesc: { fontSize: 14, textAlign: 'center', lineHeight: 21 },
 });

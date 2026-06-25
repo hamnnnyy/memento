@@ -24,6 +24,16 @@ export const Colors = {
   },
 } as const;
 
+export const Brand = {
+  primary: '#208AEF',
+  pinLocked: '#8B92A5',
+  pinUnlocked: '#34C759',
+  pinMine: '#FF9500',
+  danger: '#FF3B30',
+  surface: 'rgba(255, 255, 255, 0.95)',
+  surfaceDark: 'rgba(30, 30, 32, 0.95)',
+} as const;
+
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
 export const Fonts = Platform.select({
